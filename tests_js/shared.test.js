@@ -26,11 +26,28 @@ test('normalizeSettings keeps explicit values', () => {
   assert.equal(settings.requireConfirmation, false);
 });
 
+test('normalizeSettings accepts private local WebSocket URLs', () => {
+  const wsUrls = [
+    'ws://192.168.1.20:8765',
+    'ws://10.0.0.8:8765',
+    'ws://172.16.0.8:8765',
+    'ws://100.115.92.2:8765',
+  ];
+  for (const wsUrl of wsUrls) {
+    assert.equal(normalizeSettings({ wsUrl }).wsUrl, wsUrl);
+  }
+});
+
 test('normalizeSettings rejects non-local WebSocket URLs', () => {
-  assert.throws(
-    () => normalizeSettings({ wsUrl: 'wss://example.com/socket' }),
-    /127\.0\.0\.1|localhost|::1/
-  );
+  const wsUrls = [
+    'wss://example.com/socket',
+    'ws://8.8.8.8:8765',
+    'ws://0.0.0.0:8765',
+    'ws://172.32.0.1:8765',
+  ];
+  for (const wsUrl of wsUrls) {
+    assert.throws(() => normalizeSettings({ wsUrl }), /localhost|IP locale privée/);
+  }
 });
 
 test('validateChatRequest accepts a complete local request', () => {

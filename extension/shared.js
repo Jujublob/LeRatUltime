@@ -4,14 +4,26 @@ const DEFAULT_SETTINGS = Object.freeze({
   requireConfirmation: true,
 });
 
+function isPrivateIPv4(hostname) {
+  const parts = hostname.split('.');
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,3}$/.test(part) || Number(part) > 255)) {
+    return false;
+  }
+  const [first, second] = parts.map(Number);
+  return first === 10
+    || (first === 172 && second >= 16 && second <= 31)
+    || (first === 192 && second === 168)
+    || (first === 100 && second >= 64 && second <= 127);
+}
+
 function normalizeSettings(settings = {}) {
   const wsUrl = typeof settings.wsUrl === 'string' && settings.wsUrl
     ? settings.wsUrl
     : DEFAULT_SETTINGS.wsUrl;
   const url = new URL(wsUrl);
   const localHosts = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
-  if (url.protocol !== 'ws:' || !localHosts.has(url.hostname)) {
-    throw new Error('Le WebSocket doit utiliser ws:// sur 127.0.0.1, localhost ou ::1.');
+  if (url.protocol !== 'ws:' || (!localHosts.has(url.hostname) && !isPrivateIPv4(url.hostname))) {
+    throw new Error('Le WebSocket doit utiliser ws:// sur localhost ou une IP locale privée.');
   }
   return {
     wsUrl,
