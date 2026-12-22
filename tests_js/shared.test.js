@@ -6,7 +6,7 @@ const {
   normalizeSettings,
   validateChatRequest,
   buildStatusMessage,
-} = require('../extension/shared.js');
+} = require('../shared.js');
 
 test('normalizeSettings applies local defaults', () => {
   const settings = normalizeSettings({});
