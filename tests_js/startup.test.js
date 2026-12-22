@@ -41,8 +41,8 @@ test('offscreen.js requests settings without using chrome.storage', async () => 
     console,
     URL,
     WebSocket: MockWebSocket,
-    setTimeout,
-    clearTimeout,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
     chrome: {
       runtime: {
         sendMessage: async (message) => {
@@ -117,7 +117,11 @@ test('background.js answers offscreen settings requests', async () => {
         onMessage: { addListener: (listener) => { messageListener = listener; } },
         onInstalled: { addListener: () => {} },
         onStartup: { addListener: () => {} },
-        sendMessage: async () => ({}),
+        sendMessage: async (message) => (
+          message.type === 'settings_updated'
+            ? { ok: false, error: 'WebSocket non connecté' }
+            : {}
+        ),
         getURL: (value) => value,
         openOptionsPage: () => {},
       },
@@ -146,4 +150,14 @@ test('background.js answers offscreen settings requests', async () => {
   await flushPromises();
 
   assert.deepEqual({ ...response.settings }, settings);
+
+  response = undefined;
+  messageListener(
+    { type: 'settings_updated', settings: {} },
+    {},
+    (value) => { response = value; },
+  );
+  await flushPromises();
+
+  assert.deepEqual({ ...response }, { ok: false, error: 'WebSocket non connecté' });
 });

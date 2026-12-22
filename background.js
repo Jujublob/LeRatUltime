@@ -178,8 +178,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
     if (message?.type === 'settings_updated') {
       await ensureOffscreen();
-      await chrome.runtime.sendMessage({ source: 'background', type: 'settings_updated', settings: message.settings });
-      sendResponse({ ok: true });
+      const response = await chrome.runtime.sendMessage({ source: 'background', type: 'settings_updated', settings: message.settings });
+      sendResponse(response || { ok: true });
       return;
     }
     sendResponse({ ok: true });

@@ -24,7 +24,10 @@ document.getElementById('save').addEventListener('click', async () => {
       requireConfirmation: requireConfirmation.checked,
     });
     await chrome.storage.local.set({ leratultimeSettings: settings });
-    await chrome.runtime.sendMessage({ type: 'settings_updated', settings });
+    const response = await chrome.runtime.sendMessage({ type: 'settings_updated', settings });
+    if (!response?.ok) {
+      throw new Error(response?.error || 'Impossible de mettre à jour la connexion');
+    }
     status.textContent = 'Paramètres enregistrés et connexion actualisée.';
   } catch (error) {
     status.textContent = error.message;

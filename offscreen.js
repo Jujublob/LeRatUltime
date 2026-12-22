@@ -1,6 +1,7 @@
 const { normalizeSettings } = globalThis.LeRatShared;
 let socket = null;
 let reconnectTimer = null;
+let connectionTimer = null;
 let settings = null;
 
 function reportStatus(state, message = '') {
@@ -28,13 +29,28 @@ function connect() {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+  if (connectionTimer) {
+    clearTimeout(connectionTimer);
+    connectionTimer = null;
+  }
   reportStatus('connecting', 'Connexion au serveur Termux local');
   const subprotocol = `leratultime.${settings.token}`;
   const currentSocket = new WebSocket(settings.wsUrl, subprotocol);
   socket = currentSocket;
+  connectionTimer = setTimeout(() => {
+    connectionTimer = null;
+    if (socket === currentSocket && currentSocket.readyState !== WebSocket.OPEN) {
+      reportStatus('error', 'Délai de connexion WebSocket dépassé');
+      currentSocket.close();
+    }
+  }, 10000);
   currentSocket.addEventListener('open', () => {
     if (socket !== currentSocket) {
       return;
+    }
+    if (connectionTimer) {
+      clearTimeout(connectionTimer);
+      connectionTimer = null;
     }
     reportStatus('connected', 'WebSocket connecté');
     currentSocket.send(JSON.stringify({ type: 'status', status: 'connected' }));
@@ -60,12 +76,20 @@ function connect() {
     if (socket !== currentSocket) {
       return;
     }
+    if (connectionTimer) {
+      clearTimeout(connectionTimer);
+      connectionTimer = null;
+    }
     socket = null;
-    reportStatus('disconnected', event.reason || 'WebSocket fermé');
+    reportStatus('disconnected', `WebSocket fermé — ${event.reason || `code ${event.code}`}`);
     reconnectTimer = setTimeout(connect, 2000);
   });
   currentSocket.addEventListener('error', () => {
     if (socket === currentSocket) {
+      if (connectionTimer) {
+        clearTimeout(connectionTimer);
+        connectionTimer = null;
+      }
       reportStatus('error', 'Impossible de joindre le serveur Termux local');
     }
   });
