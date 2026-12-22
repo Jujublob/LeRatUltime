@@ -2,7 +2,7 @@ import socket
 import unittest
 from unittest.mock import patch
 
-from leratultime.network import interface_ipv4, is_allowed_ws_host
+from leratultime.network import detect_local_ipv4, interface_ipv4, is_allowed_ws_host
 
 
 class NetworkTests(unittest.TestCase):
@@ -24,6 +24,32 @@ class NetworkTests(unittest.TestCase):
 
         with self.assertRaisesRegex(RuntimeError, "arc0"):
             interface_ipv4("arc0")
+
+    @patch("leratultime.network.local_ipv4_addresses")
+    def test_detect_local_ipv4_without_arc0(self, addresses_mock):
+        addresses_mock.return_value = [
+            ("lo", "127.0.0.1"),
+            ("wlan0", "192.168.1.20"),
+        ]
+
+        self.assertEqual(detect_local_ipv4(), "192.168.1.20")
+
+    @patch("leratultime.network.local_ipv4_addresses")
+    def test_detect_local_ipv4_prefers_cgnat(self, addresses_mock):
+        addresses_mock.return_value = [
+            ("lo", "127.0.0.1"),
+            ("wlan0", "192.168.1.20"),
+            ("arc0", "100.115.92.2"),
+        ]
+
+        self.assertEqual(detect_local_ipv4(), "100.115.92.2")
+
+    @patch("leratultime.network.local_ipv4_addresses")
+    def test_detect_local_ipv4_reports_no_private_address(self, addresses_mock):
+        addresses_mock.return_value = [("lo", "127.0.0.1")]
+
+        with self.assertRaisesRegex(RuntimeError, "Aucune IP locale"):
+            detect_local_ipv4()
 
     def test_allowed_ws_hosts(self):
         allowed = [

@@ -6,63 +6,48 @@ L’extension Chrome est livrée séparément sur sa propre branche `vibe/`.
 
 ## Architecture
 
-- Termux exécute `python -m leratultime`.
-- Le serveur WebSocket écoute sur `ws://127.0.0.1:8765`, ou sur l’IP locale détectée avec `--interface arc0` sur Chromebook.
+- Le serveur WebSocket écoute sur `ws://127.0.0.1:8765` par défaut.
+- `--auto-interface` détecte automatiquement une IP locale privée pour le WebSocket.
 - Le pont HTTP OpenAI-compatible reste strictement sur `http://127.0.0.1:8766/v1` dans Termux.
 - opencode utilise le provider `leratultime` configuré dans `opencode.jsonc`.
 - Le prototype supporte uniquement le modèle `qwen4-max` sur `https://chat.qwen.ai/`, avec les variantes `rapid`, `reflection` et `auto`.
 
-## Installation dans Termux
+## Installation rapide dans Termux
 
-Place-toi à la racine du dépôt. Si ton clone est dans `~/LeRatUltime`, utilise cette commande :
+Python, pip et git doivent être disponibles. Installe le programme directement depuis la branche GitHub avec une seule commande :
 
 ```bash
-cd ~/LeRatUltime
+python -m pip install --user "git+https://github.com/Jujublob/LeRatUltime.git@vibe/chromebook-termux-996626"
 ```
 
-Vérifie que tu es bien à la racine :
+Si Python, pip ou git manque :
 
 ```bash
-pwd
+pkg install python python-pip git
 ```
 
-Installe Python, pip et make :
+## Lancement
+
+Choisis un jeton local et lance le serveur avec la détection automatique :
 
 ```bash
-pkg install python python-pip make
-```
-
-Crée un environnement virtuel :
-
-```bash
-python -m venv .venv
-```
-
-Installe les dépendances :
-
-```bash
-.venv/bin/pip install -r requirements.txt
-```
-
-Choisis un jeton local et définis-le pour le serveur :
-
-```bash
-env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' .venv/bin/python -m leratultime
+env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' python -m leratultime --auto-interface
 ```
 
 Remplace `<VOTRE_JETON_LOCAL>` par le jeton qui sera aussi saisi dans les options de l’extension Chrome.
 
+Le serveur affiche séparément :
+
+- l’URL WebSocket à copier dans l’extension Chrome ;
+- l’API OpenCode locale, toujours sur `http://127.0.0.1:8766/v1`.
+
 ## Chromebook sans Crostini
 
-Sur un Chromebook, Termux Android et ChromeOS Chrome n’utilisent pas le même loopback. Lance plutôt le serveur avec la détection de l’IP de l’interface Android :
+Termux Android et ChromeOS Chrome n’utilisent pas le même loopback. `--auto-interface` liste les interfaces IPv4 avec `ioctl(SIOCGIFCONF)` et choisit une adresse locale privée, en préférant le réseau CGNAT `100.64.0.0/10`.
 
-```bash
-env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' .venv/bin/python -m leratultime --interface arc0
-```
+Le nom `arc0` n’est plus obligatoire. Si aucune adresse locale privée n’est visible, le message d’erreur liste les interfaces détectées. Ne passe ni en root, ni en mode développeur ChromeOS.
 
-Le serveur affiche alors une URL WebSocket comme `ws://100.115.92.2:8765`. Copie exactement cette URL dans les options de l’extension Chrome, avec le même jeton. L’API opencode reste joignable dans Termux sur `http://127.0.0.1:8766/v1`.
-
-La détection utilise `ioctl(SIOCGIFADDR)` et ne demande ni root, ni accès à `/proc/net/dev`. Si elle échoue, le message d’erreur exact doit être transmis ; ne passe ni en root, ni en mode développeur ChromeOS.
+La connexion entre ChromeOS Chrome et Termux doit encore être validée sur l’appareil ; les tests sandbox ne le prouvent pas.
 
 ## Configuration opencode
 
@@ -90,7 +75,7 @@ Vérifie le catalogue authentifié :
 curl -H "Authorization: Bearer <VOTRE_JETON_LOCAL>" http://127.0.0.1:8766/v1/models
 ```
 
-Exécute les tests du programme Termux :
+Depuis un clone du dépôt, exécute les tests du programme Termux :
 
 ```bash
 make test
@@ -98,7 +83,7 @@ make test
 
 ## Limites du prototype
 
-- Sur Chromebook, la connexion entre ChromeOS Chrome et Termux via `arc0` doit encore être validée sur l’appareil ; les tests sandbox ne le prouvent pas.
+- La connexion ChromeOS ↔ Termux via une IP locale doit encore être validée sur le Chromebook.
 - Le prototype ne lit ni cookies, ni identifiants, ni stockage du site.
 - Les sélecteurs du site Qwen peuvent changer ; l’extraction de la réponse doit être adaptée si la page évolue.
 - Le prototype envoie le texte final dans un seul chunk SSE, sans streaming progressif depuis la page.

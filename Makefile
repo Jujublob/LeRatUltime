@@ -8,5 +8,5 @@ test-python:
 	$(PYTHON) -m unittest discover -s tests -v
 
 test-config:
-	$(PYTHON) -m json.tool models.json >/dev/null
+	$(PYTHON) -m json.tool leratultime/models.json >/dev/null
 	$(PYTHON) -m json.tool opencode.jsonc >/dev/null

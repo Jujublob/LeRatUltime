@@ -1,9 +1,10 @@
 import argparse
 import asyncio
 import os
+from importlib import resources
 from pathlib import Path
 
-from .network import interface_ipv4, is_allowed_ws_host
+from .network import detect_local_ipv4, interface_ipv4, is_allowed_ws_host
 from .opencode_bridge import OpenCodeBridge
 from .protocol import load_models
 from .server import BridgeServer
@@ -11,12 +12,13 @@ from .server import BridgeServer
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="LeRatUltime local bridge")
-    parser.add_argument("--models", default="models.json")
+    parser.add_argument("--models", help="Chemin vers un catalogue JSON personnalisé")
     parser.add_argument("--token-env", default="LERATULTIME_TOKEN")
     parser.add_argument("--host", default="127.0.0.1", help="Hôte HTTP local pour opencode")
     ws_group = parser.add_mutually_exclusive_group()
     ws_group.add_argument("--ws-host", help="Hôte WebSocket local ou IP locale précise")
     ws_group.add_argument("--interface", help="Interface réseau pour détecter l’IP WebSocket, ex. arc0")
+    ws_group.add_argument("--auto-interface", action="store_true", help="Détecte automatiquement une IP locale privée")
     parser.add_argument("--ws-port", type=int, default=8765)
     parser.add_argument("--http-port", type=int, default=8766)
     parser.add_argument("--timeout", type=float, default=180)
@@ -37,14 +39,18 @@ async def main() -> None:
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
         raise SystemExit("L’API opencode doit rester liée à 127.0.0.1, localhost ou ::1")
     ws_host = args.ws_host or args.host
-    if args.interface:
+    if args.auto_interface or args.interface:
         try:
-            ws_host = interface_ipv4(args.interface)
+            ws_host = detect_local_ipv4() if args.auto_interface else interface_ipv4(args.interface)
         except (ValueError, RuntimeError) as error:
             raise SystemExit(str(error)) from error
     if not is_allowed_ws_host(ws_host):
         raise SystemExit("Hôte WebSocket non autorisé : utilise localhost ou une IP locale privée")
-    models = load_models(Path(args.models).read_text(encoding="utf-8"))
+    if args.models:
+        models_source = Path(args.models).read_text(encoding="utf-8")
+    else:
+        models_source = resources.files("leratultime").joinpath("models.json").read_text(encoding="utf-8")
+    models = load_models(models_source)
     bridge = BridgeServer(token=token, models=models, host=ws_host, port=args.ws_port)
     await bridge.start()
     http = OpenCodeBridge(
@@ -66,8 +72,12 @@ async def main() -> None:
         await bridge.stop()
 
 
-if __name__ == "__main__":
+def cli() -> None:
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
         pass
+
+
+if __name__ == "__main__":
+    cli()
