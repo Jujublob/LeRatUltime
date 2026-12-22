@@ -16,6 +16,10 @@ function connect() {
   if (!settings) {
     return;
   }
+  if (!settings.token) {
+    reportStatus('error', 'Renseigne le jeton local dans les options');
+    return;
+  }
   if (socket) {
     socket.close();
     socket = null;
@@ -67,20 +71,29 @@ function connect() {
   });
 }
 
-chrome.runtime.onMessage.addListener((message) => {
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.source !== 'background') {
     return;
   }
-  if (message.type === 'send_ws' && socket?.readyState === WebSocket.OPEN) {
-    socket.send(JSON.stringify(message.message));
+  if (message.type === 'send_ws') {
+    if (socket?.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify(message.message));
+      sendResponse({ ok: true });
+    } else {
+      sendResponse({ ok: false, error: 'WebSocket non connecté' });
+    }
+    return;
   }
   if (message.type === 'settings_updated') {
     settings = normalizeSettings(message.settings);
     connect();
+    sendResponse({ ok: true });
   }
 });
 
-chrome.storage.local.get('leratultimeSettings').then((result) => {
-  settings = normalizeSettings(result.leratultimeSettings || {});
-  connect();
-});
+chrome.runtime.sendMessage({ source: 'offscreen', type: 'settings_request' })
+  .then((response) => {
+    settings = normalizeSettings(response?.settings || {});
+    connect();
+  })
+  .catch((error) => reportStatus('error', error.message));

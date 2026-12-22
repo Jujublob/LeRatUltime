@@ -1,6 +1,7 @@
 importScripts('shared.js');
 
 const { normalizeSettings, validateChatRequest, buildStatusMessage } = self.LeRatShared;
+let offscreenReady = null;
 
 async function getPendingRequests() {
   const result = await chrome.storage.session.get('pendingRequests');
@@ -11,20 +12,30 @@ async function setPendingRequests(requests) {
   await chrome.storage.session.set({ pendingRequests: requests });
 }
 
-async function ensureOffscreen() {
-  const documents = await chrome.offscreen.hasDocument();
-  if (!documents) {
-    await chrome.offscreen.createDocument({
-      url: 'offscreen.html',
-      reasons: [chrome.offscreen.Reason.WORKERS],
-      justification: 'Maintenir la connexion WebSocket locale vers Termux.',
+function ensureOffscreen() {
+  if (!offscreenReady) {
+    offscreenReady = (async () => {
+      const documents = await chrome.offscreen.hasDocument();
+      if (!documents) {
+        await chrome.offscreen.createDocument({
+          url: 'offscreen.html',
+          reasons: [chrome.offscreen.Reason.WORKERS],
+          justification: 'Maintenir la connexion WebSocket locale vers Termux.',
+        });
+      }
+    })().finally(() => {
+      offscreenReady = null;
     });
   }
+  return offscreenReady;
 }
 
 async function sendToTermux(message) {
   await ensureOffscreen();
-  await chrome.runtime.sendMessage({ source: 'background', type: 'send_ws', message });
+  const response = await chrome.runtime.sendMessage({ source: 'background', type: 'send_ws', message });
+  if (!response?.ok) {
+    throw new Error(response?.error || 'Message non envoyé à l’extension');
+  }
 }
 
 async function getSettings() {
@@ -116,6 +127,11 @@ async function handleChatRequest(request) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    if (message?.source === 'offscreen' && message.type === 'settings_request') {
+      const settings = await getSettings();
+      sendResponse({ settings });
+      return;
+    }
     if (message?.source === 'offscreen' && message.type === 'ws_message') {
       if (message.message?.type === 'chat_request') {
         await handleChatRequest(message.message);
