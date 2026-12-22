@@ -3,6 +3,7 @@ import asyncio
 import os
 from pathlib import Path
 
+from .network import interface_ipv4, is_allowed_ws_host
 from .opencode_bridge import OpenCodeBridge
 from .protocol import load_models
 from .server import BridgeServer
@@ -12,11 +13,20 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="LeRatUltime local bridge")
     parser.add_argument("--models", default="models.json")
     parser.add_argument("--token-env", default="LERATULTIME_TOKEN")
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", default="127.0.0.1", help="Hôte HTTP local pour opencode")
+    ws_group = parser.add_mutually_exclusive_group()
+    ws_group.add_argument("--ws-host", help="Hôte WebSocket local ou IP locale précise")
+    ws_group.add_argument("--interface", help="Interface réseau pour détecter l’IP WebSocket, ex. arc0")
     parser.add_argument("--ws-port", type=int, default=8765)
     parser.add_argument("--http-port", type=int, default=8766)
     parser.add_argument("--timeout", type=float, default=180)
     return parser.parse_args()
+
+
+def url_host(host: str) -> str:
+    if ":" in host and not host.startswith("["):
+        return f"[{host}]"
+    return host
 
 
 async def main() -> None:
@@ -25,9 +35,17 @@ async def main() -> None:
     if not token:
         raise SystemExit(f"La variable {args.token_env} doit contenir un jeton local")
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
-        raise SystemExit("Le serveur doit rester lié à 127.0.0.1, localhost ou ::1")
+        raise SystemExit("L’API opencode doit rester liée à 127.0.0.1, localhost ou ::1")
+    ws_host = args.ws_host or args.host
+    if args.interface:
+        try:
+            ws_host = interface_ipv4(args.interface)
+        except (ValueError, RuntimeError) as error:
+            raise SystemExit(str(error)) from error
+    if not is_allowed_ws_host(ws_host):
+        raise SystemExit("Hôte WebSocket non autorisé : utilise localhost ou une IP locale privée")
     models = load_models(Path(args.models).read_text(encoding="utf-8"))
-    bridge = BridgeServer(token=token, models=models, host=args.host, port=args.ws_port)
+    bridge = BridgeServer(token=token, models=models, host=ws_host, port=args.ws_port)
     await bridge.start()
     http = OpenCodeBridge(
         bridge=bridge,
@@ -38,8 +56,8 @@ async def main() -> None:
         timeout=args.timeout,
     )
     http.start()
-    print(f"WebSocket local: ws://{args.host}:{bridge.port}")
-    print(f"API OpenCode locale: http://{args.host}:{http.port}/v1")
+    print(f"WebSocket local: ws://{url_host(ws_host)}:{bridge.port}")
+    print(f"API OpenCode locale: http://{url_host(args.host)}:{http.port}/v1")
     print("Extension Chrome attendue sur cette connexion")
     try:
         await asyncio.Event().wait()

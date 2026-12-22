@@ -1,14 +1,14 @@
 # LeRatUltime — programme Termux
 
-Serveur local qui relie opencode dans Termux à une extension Chrome via un WebSocket sur `127.0.0.1`.
+Serveur local qui relie opencode dans Termux à une extension Chrome via un WebSocket local.
 
-L’extension Chrome est livrée séparément sur la branche `vibe/chrome-extension-996626`.
+L’extension Chrome est livrée séparément sur sa propre branche `vibe/`.
 
 ## Architecture
 
 - Termux exécute `python -m leratultime`.
-- Le serveur WebSocket écoute sur `ws://127.0.0.1:8765`.
-- Le pont HTTP OpenAI-compatible écoute sur `http://127.0.0.1:8766/v1`.
+- Le serveur WebSocket écoute sur `ws://127.0.0.1:8765`, ou sur l’IP locale détectée avec `--interface arc0` sur Chromebook.
+- Le pont HTTP OpenAI-compatible reste strictement sur `http://127.0.0.1:8766/v1` dans Termux.
 - opencode utilise le provider `leratultime` configuré dans `opencode.jsonc`.
 - Le prototype supporte uniquement le modèle `qwen4-max` sur `https://chat.qwen.ai/`, avec les variantes `rapid`, `reflection` et `auto`.
 
@@ -52,6 +52,18 @@ env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' .venv/bin/python -m leratultime
 
 Remplace `<VOTRE_JETON_LOCAL>` par le jeton qui sera aussi saisi dans les options de l’extension Chrome.
 
+## Chromebook sans Crostini
+
+Sur un Chromebook, Termux Android et ChromeOS Chrome n’utilisent pas le même loopback. Lance plutôt le serveur avec la détection de l’IP de l’interface Android :
+
+```bash
+env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' .venv/bin/python -m leratultime --interface arc0
+```
+
+Le serveur affiche alors une URL WebSocket comme `ws://100.115.92.2:8765`. Copie exactement cette URL dans les options de l’extension Chrome, avec le même jeton. L’API opencode reste joignable dans Termux sur `http://127.0.0.1:8766/v1`.
+
+La détection utilise `ioctl(SIOCGIFADDR)` et ne demande ni root, ni accès à `/proc/net/dev`. Si elle échoue, le message d’erreur exact doit être transmis ; ne passe ni en root, ni en mode développeur ChromeOS.
+
 ## Configuration opencode
 
 Ajoute le contenu de `opencode.jsonc` à ta configuration opencode existante, ou utilise-le comme configuration de projet. Le provider s’appelle `leratultime` et le modèle `leratultime/qwen4-max`.
@@ -86,7 +98,7 @@ make test
 
 ## Limites du prototype
 
-- Termux et Chrome doivent être sur le même appareil pour utiliser `127.0.0.1`.
+- Sur Chromebook, la connexion entre ChromeOS Chrome et Termux via `arc0` doit encore être validée sur l’appareil ; les tests sandbox ne le prouvent pas.
 - Le prototype ne lit ni cookies, ni identifiants, ni stockage du site.
 - Les sélecteurs du site Qwen peuvent changer ; l’extraction de la réponse doit être adaptée si la page évolue.
 - Le prototype envoie le texte final dans un seul chunk SSE, sans streaming progressif depuis la page.
