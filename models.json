@@ -1,0 +1,10 @@
+{
+  "models": [
+    {
+      "id": "qwen4-max",
+      "name": "Qwen4-Max",
+      "site": "qwen",
+      "url": "https://chat.qwen.ai/"
+    }
+  ]
+}
