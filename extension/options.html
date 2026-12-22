@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <title>Options LeRatUltime</title>
+    <link rel="stylesheet" href="pages.css">
+  </head>
+  <body>
+    <main class="card">
+      <h1>LeRatUltime local</h1>
+      <label for="wsUrl">Adresse WebSocket Termux</label>
+      <input id="wsUrl" type="text" value="ws://127.0.0.1:8765">
+      <label for="token">Jeton local</label>
+      <input id="token" type="password" autocomplete="off">
+      <label class="checkbox">
+        <input id="requireConfirmation" type="checkbox" checked>
+        Demander une confirmation avant chaque action
+      </label>
+      <button id="save" type="button">Enregistrer</button>
+      <p id="status"></p>
+    </main>
+    <script src="shared.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
