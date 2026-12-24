@@ -2,7 +2,6 @@ import unittest
 
 from leratultime.protocol import (
     ModelConfig,
-    build_chat_request,
     build_prompt,
     load_models,
     parse_opencode_request,
@@ -26,37 +25,37 @@ class ProtocolTests(unittest.TestCase):
             {
                 "model": "qwen4-max",
                 "messages": [{"role": "user", "content": "Salut"}],
-                "leratultime_variant": "reflection",
+                "chrome_acp_variant": "rapid",
             }
         )
 
         self.assertEqual(request.model, "qwen4-max")
-        self.assertEqual(request.variant, "reflection")
+        self.assertEqual(request.variant, "rapid")
         self.assertEqual(request.messages[0]["content"], "Salut")
+
+    def test_parse_opencode_request_defaults_to_reflection(self):
+        request = parse_opencode_request(
+            {
+                "model": "qwen4-max",
+                "messages": [{"role": "user", "content": "Salut"}],
+            }
+        )
+
+        self.assertEqual(request.variant, "reflection")
 
     def test_parse_opencode_request_rejects_empty_messages(self):
         with self.assertRaisesRegex(ValueError, "messages"):
             parse_opencode_request({"model": "qwen4-max", "messages": []})
 
-    def test_build_chat_request_contains_site_and_prompt(self):
-        model = ModelConfig(
-            id="qwen4-max",
-            name="Qwen4-Max",
-            site="qwen",
-            url="https://chat.qwen.ai/",
-        )
-        request = build_chat_request(
-            model=model,
-            variant="rapid",
-            messages=[{"role": "user", "content": "Bonjour"}],
-            request_id="req-1",
-        )
-
-        self.assertEqual(request["requestId"], "req-1")
-        self.assertEqual(request["site"], "qwen")
-        self.assertEqual(request["url"], "https://chat.qwen.ai/")
-        self.assertEqual(request["variant"], "rapid")
-        self.assertIn("Bonjour", request["prompt"])
+    def test_parse_opencode_request_rejects_unknown_variant(self):
+        with self.assertRaisesRegex(ValueError, "chrome_acp_variant"):
+            parse_opencode_request(
+                {
+                    "model": "qwen4-max",
+                    "messages": [{"role": "user", "content": "Salut"}],
+                    "chrome_acp_variant": "inconnue",
+                }
+            )
 
     def test_load_models_reads_json_catalog(self):
         models = load_models(
@@ -65,7 +64,7 @@ class ProtocolTests(unittest.TestCase):
               "models": [
                 {
                   "id": "qwen4-max",
-                  "name": "Qwen4-Max",
+                  "name": "Qwen4-Max via Chrome ACP",
                   "site": "qwen",
                   "url": "https://chat.qwen.ai/"
                 }
@@ -76,6 +75,7 @@ class ProtocolTests(unittest.TestCase):
 
         self.assertEqual(len(models), 1)
         self.assertEqual(models[0].id, "qwen4-max")
+        self.assertIsInstance(models[0], ModelConfig)
 
 
 if __name__ == "__main__":

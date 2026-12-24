@@ -2,7 +2,7 @@
   "models": [
     {
       "id": "qwen4-max",
-      "name": "Qwen4-Max",
+      "name": "Qwen4-Max via Chrome ACP",
       "site": "qwen",
       "url": "https://chat.qwen.ai/"
     }

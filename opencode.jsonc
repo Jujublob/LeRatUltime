@@ -1,40 +1,42 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "leratultime/qwen4-max",
+  "model": "chrome_acp/qwen4-max",
   "providers": {
-    "leratultime": {
-      "name": "LE RAT ULTIME (local)",
+    "chrome_acp": {
+      "name": "Chrome ACP (local)",
       "package": "@opencode/ai/providers/openai-compatible",
       "settings": {
-        "baseURL": "http://127.0.0.1:8766/v1",
-        "apiKey": "{env:LERATULTIME_TOKEN}"
+        "baseURL": "http://127.0.0.1:8766/v1"
       },
       "models": {
         "qwen4-max": {
           "modelID": "qwen4-max",
-          "name": "Qwen4-Max",
+          "name": "Qwen4-Max via Chrome ACP",
           "capabilities": {
             "tools": false,
             "input": ["text"],
             "output": ["text"]
           },
+          "body": {
+            "chrome_acp_variant": "reflection"
+          },
           "variants": [
             {
               "id": "rapid",
               "body": {
-                "leratultime_variant": "rapid"
+                "chrome_acp_variant": "rapid"
               }
             },
             {
               "id": "reflection",
               "body": {
-                "leratultime_variant": "reflection"
+                "chrome_acp_variant": "reflection"
               }
             },
             {
               "id": "auto",
               "body": {
-                "leratultime_variant": "auto"
+                "chrome_acp_variant": "auto"
               }
             }
           ]

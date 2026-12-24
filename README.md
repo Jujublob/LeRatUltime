@@ -1,94 +1,114 @@
-# LeRatUltime — programme Termux
+# LeRatUltime — pont terminal Chrome ACP
 
-Serveur local qui relie opencode dans Termux à une extension Chrome via un WebSocket sur `127.0.0.1`.
+Ce programme relie opencode dans Termux à la **vraie extension officielle Chrome ACP**.
 
-L’extension Chrome est livrée séparément sur la branche `vibe/chrome-extension-996626`.
+Il n’utilise plus :
+
+- de second WebSocket LeRatUltime ;
+- d’extension Chrome personnalisée ;
+- de variable `LERATULTIME_TOKEN`.
+
+Le pont appelle les outils MCP officiels de Chrome ACP : `browser_tabs`, `browser_read` et `browser_execute`.
 
 ## Architecture
 
-- Termux exécute `python -m leratultime`.
-- Le serveur WebSocket écoute sur `ws://127.0.0.1:8765`.
-- Le pont HTTP OpenAI-compatible écoute sur `http://127.0.0.1:8766/v1`.
-- opencode utilise le provider `leratultime` configuré dans `opencode.jsonc`.
-- Le prototype supporte uniquement le modèle `qwen4-max` sur `https://chat.qwen.ai/`, avec les variantes `rapid`, `reflection` et `auto`.
+- Chrome ACP exécute le proxy officiel et son agent ACP.
+- L’extension officielle Chrome ACP communique avec ce proxy sur `/ws`.
+- Le pont Python de ce dépôt appelle les outils navigateur de Chrome ACP sur `/mcp`.
+- opencode communique avec le pont Python sur `http://127.0.0.1:8766/v1`.
+- Le provider opencode est `chrome_acp`, le modèle est `chrome_acp/qwen4-max`.
+- Les variantes sont `rapid`, `reflection` et `auto`, avec `reflection` par défaut.
 
-## Installation dans Termux
+Le prototype cible `https://chat.qwen.ai/` et le modèle `qwen4-max`.
 
-Place-toi à la racine du dépôt. Si ton clone est dans `~/LeRatUltime`, utilise cette commande :
+## Installation sur le Chromebook
 
-```bash
-cd ~/LeRatUltime
+Ouvrez d’abord [les releases officielles de Chrome ACP](https://github.com/Areo-Joe/chrome-acp/releases), téléchargez `chrome-acp.zip`, puis extrayez-le.
+
+Dans Chrome, ouvrez `chrome://extensions`, activez le mode développeur, choisissez « Charger l’extension non empaquetée » et sélectionnez le dossier extrait qui contient `manifest.json`.
+
+Dans les options de l’extension officielle Chrome ACP, connectez-la à :
+
+```text
+ws://100.115.92.2:9315/ws
 ```
 
-Vérifie que tu es bien à la racine :
+Ouvrez ensuite `https://chat.qwen.ai/` dans Chrome. Le pont terminal utilise cet onglet existant.
+
+Installez le proxy Chrome ACP si ce n’est pas déjà fait, selon sa documentation officielle.
+
+Démarrez le proxy Chrome ACP sur l’IP locale `arc0` :
 
 ```bash
-pwd
+acp-proxy --no-auth --host 100.115.92.2 opencode acp
 ```
 
-Installe Python, pip et make :
+Cette commande désactive l’authentification de Chrome ACP. Ne l’utilisez que sur votre réseau local et jamais avec `0.0.0.0` ou une exposition publique.
+
+Clonez la branche du pont terminal :
 
 ```bash
-pkg install python python-pip make
+git clone --branch vibe/chrome-acp-terminal-996626 https://github.com/Jujublob/LeRatUltime.git "$HOME/LeRatUltime-chrome-acp"
 ```
 
-Crée un environnement virtuel :
+Démarrez le pont Termux :
 
 ```bash
-python -m venv .venv
+PYTHONPATH="$HOME/LeRatUltime-chrome-acp" python -m leratultime --models "$HOME/LeRatUltime-chrome-acp/models.json" --acp-url http://100.115.92.2:9315
 ```
 
-Installe les dépendances :
-
-```bash
-.venv/bin/pip install -r requirements.txt
-```
-
-Choisis un jeton local et définis-le pour le serveur :
-
-```bash
-env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' .venv/bin/python -m leratultime
-```
-
-Remplace `<VOTRE_JETON_LOCAL>` par le jeton qui sera aussi saisi dans les options de l’extension Chrome.
-
-## Configuration opencode
-
-Ajoute le contenu de `opencode.jsonc` à ta configuration opencode existante, ou utilise-le comme configuration de projet. Le provider s’appelle `leratultime` et le modèle `leratultime/qwen4-max`.
-
-Lance opencode avec le même jeton :
-
-```bash
-env LERATULTIME_TOKEN='<VOTRE_JETON_LOCAL>' opencode
-```
-
-Dans opencode, utilise `/models` pour sélectionner `leratultime/qwen4-max`. Les variantes configurées sont `rapid`, `reflection` et `auto`.
-
-## Vérification
-
-Avec le serveur Termux démarré, vérifie l’API locale :
+Vérifiez que l’extension officielle est joignable :
 
 ```bash
 curl http://127.0.0.1:8766/health
 ```
 
-Vérifie le catalogue authentifié :
+Vérifiez le catalogue opencode :
 
 ```bash
-curl -H "Authorization: Bearer <VOTRE_JETON_LOCAL>" http://127.0.0.1:8766/v1/models
+curl http://127.0.0.1:8766/v1/models
 ```
 
-Exécute les tests du programme Termux :
+Si vous n’avez pas de configuration opencode existante, entrez dans le dossier du pont pour utiliser son `opencode.jsonc` :
 
 ```bash
-make test
+cd "$HOME/LeRatUltime-chrome-acp"
 ```
 
-## Limites du prototype
+Lancez opencode :
 
-- Termux et Chrome doivent être sur le même appareil pour utiliser `127.0.0.1`.
-- Le prototype ne lit ni cookies, ni identifiants, ni stockage du site.
-- Les sélecteurs du site Qwen peuvent changer ; l’extraction de la réponse doit être adaptée si la page évolue.
-- Le prototype envoie le texte final dans un seul chunk SSE, sans streaming progressif depuis la page.
-- Les statuts détaillés sont envoyés au serveur Termux, mais opencode affiche surtout son propre état d’attente.
-- Les autres sites et modèles devront être ajoutés via des adaptateurs dédiés.
+```bash
+opencode
+```
+
+Dans opencode, sélectionnez `chrome_acp/qwen4-max` avec `/models`. Vous pouvez ensuite choisir `rapid`, `reflection` ou `auto`.
+
+Si vous avez déjà une configuration opencode, ajoutez le provider `chrome_acp` depuis `opencode.jsonc` sans écraser vos autres providers.
+
+## Statuts et reCAPTCHA
+
+En mode streaming, opencode reçoit les étapes `navigating`, `new_chat`, `variant`, `typing`, `sending`, `waiting_response` et `extraction`.
+
+Si un reCAPTCHA visible est détecté, le pont envoie :
+
+```text
+reCAPTCHA détecté, cliquez manuellement
+```
+
+L’automatisation attend alors votre intervention. Elle reprend après résolution ou renvoie une erreur claire après expiration.
+
+## Tests
+
+Exécutez les tests avec :
+
+```bash
+make -C "$HOME/LeRatUltime-chrome-acp" test
+```
+
+## Limites
+
+- L’extension officielle Chrome ACP et l’onglet Qwen doivent être ouverts dans Chrome.
+- La connexion ChromeOS ↔ Termux via `arc0` et Chrome Local Network Access reste à valider sur l’appareil.
+- Les sélecteurs de Qwen peuvent changer ; les scripts de page peuvent devoir être adaptés.
+- La réponse est extraite après stabilization du texte, pas en streaming progressif depuis la page.
+- N’exposez pas le proxy Chrome ACP ou le pont opencode sur Internet.

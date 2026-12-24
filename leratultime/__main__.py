@@ -1,19 +1,17 @@
 import argparse
 import asyncio
-import os
 from pathlib import Path
 
+from .chrome_acp import ChromeACPBridge, ChromeACPClient
 from .opencode_bridge import OpenCodeBridge
 from .protocol import load_models
-from .server import BridgeServer
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="LeRatUltime local bridge")
+    parser = argparse.ArgumentParser(description="Pont terminal opencode ↔ Chrome ACP")
     parser.add_argument("--models", default="models.json")
-    parser.add_argument("--token-env", default="LERATULTIME_TOKEN")
+    parser.add_argument("--acp-url", default="http://127.0.0.1:9315")
     parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--ws-port", type=int, default=8765)
     parser.add_argument("--http-port", type=int, default=8766)
     parser.add_argument("--timeout", type=float, default=180)
     return parser.parse_args()
@@ -21,26 +19,23 @@ def parse_args() -> argparse.Namespace:
 
 async def main() -> None:
     args = parse_args()
-    token = os.environ.get(args.token_env, "")
-    if not token:
-        raise SystemExit(f"La variable {args.token_env} doit contenir un jeton local")
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
-        raise SystemExit("Le serveur doit rester lié à 127.0.0.1, localhost ou ::1")
+        raise SystemExit("L’API opencode doit rester liée à 127.0.0.1, localhost ou ::1")
     models = load_models(Path(args.models).read_text(encoding="utf-8"))
-    bridge = BridgeServer(token=token, models=models, host=args.host, port=args.ws_port)
+    client = ChromeACPClient(args.acp_url)
+    bridge = ChromeACPBridge(client=client, models=models, timeout=args.timeout)
     await bridge.start()
     http = OpenCodeBridge(
         bridge=bridge,
         models=models,
-        token=token,
         host=args.host,
         port=args.http_port,
         timeout=args.timeout,
     )
     http.start()
-    print(f"WebSocket local: ws://{args.host}:{bridge.port}")
-    print(f"API OpenCode locale: http://{args.host}:{http.port}/v1")
-    print("Extension Chrome attendue sur cette connexion")
+    print(f"Chrome ACP MCP: {client.base_url}/mcp")
+    print(f"API opencode locale: http://{args.host}:{http.port}/v1")
+    print("Extension officielle Chrome ACP requise sur le navigateur")
     try:
         await asyncio.Event().wait()
     finally:

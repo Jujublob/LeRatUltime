@@ -52,9 +52,9 @@ def parse_opencode_request(payload: dict[str, Any]) -> OpenCodeRequest:
         if not isinstance(role, str) or not isinstance(content, str):
             raise ValueError("Chaque message doit avoir un role et un content texte")
         normalized.append({"role": role, "content": content})
-    variant = payload.get("leratultime_variant", "auto")
-    if not isinstance(variant, str) or not variant:
-        raise ValueError("leratultime_variant doit être une chaîne")
+    variant = payload.get("chrome_acp_variant", "reflection")
+    if variant not in {"rapid", "reflection", "auto"}:
+        raise ValueError("chrome_acp_variant doit être rapid, reflection ou auto")
     return OpenCodeRequest(model=model, messages=normalized, variant=variant)
 
 
@@ -63,19 +63,3 @@ def build_prompt(messages: list[dict[str, str]]) -> str:
         f"[{message['role']}]\n{message['content']}\n[/{message['role']}]"
         for message in messages
     )
-
-
-def build_chat_request(
-    *, model: ModelConfig, variant: str, messages: list[dict[str, str]], request_id: str
-) -> dict[str, Any]:
-    return {
-        "type": "chat_request",
-        "requestId": request_id,
-        "model": model.id,
-        "modelName": model.name,
-        "site": model.site,
-        "url": model.url,
-        "variant": variant,
-        "messages": messages,
-        "prompt": build_prompt(messages),
-    }
